@@ -1,0 +1,14 @@
+Package: laboratory.plots
+Title: Example Plots for Laboratory Data Exploration
+Version: 0.0.0.9000
+Authors@R: 
+    person("Carlos", "Fernandez-Escobar", , "carlos.fernandez4.ext@bayer.com", role = c("aut", "cre"))
+Description: Catalogue of interactive plots to explore laboratory data.
+License: GPL (>= 3)
+Imports: 
+    config,
+    golem,
+    shiny
+Encoding: UTF-8
+LazyData: true
+RoxygenNote: 7.1.1
