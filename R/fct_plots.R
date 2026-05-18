@@ -1,5 +1,5 @@
 #' plots
-#' #' #' #' #' #' #' #' #' #' #'
+#' #' #' #' #' #' #' #' #' #' #' #'
 #' @description A fct function
 #'
 #' @return The return value, if any, from executing the function.
@@ -7,7 +7,8 @@
 create_lab_plot <- function(
   data,
   estimate = c("median", "mean"),
-  intervals = c("no", "iqr")
+  intervals = c("no", "iqr"),
+  intervals_display = c("point_range", "ribbon")
 ) {
   estimate <- match.arg(estimate)
   intervals <- match.arg(intervals)
@@ -91,4 +92,108 @@ make_palette <- function(
 
 pal <- make_palette(levels(demo_data$TRTP))
 
-create_lab_plot(demo_data, estimate = "median", intervals = "iqr")
+codes <- unique(demo_data$LBTESTCD)
+
+# Horizontal lines for normal range
+hline <- function(y = 0) {
+  if (length(y) == 1 && !is.na(y)) {
+    list(
+      type = "line",
+      y0 = y,
+      y1 = y,
+      xref = "paper",
+      x0 = 0,
+      x1 = 1,
+      line = list(dash = "dot")
+    )
+  } else {
+    list(
+      type = "line",
+      y0 = 0,
+      y1 = 0,
+      xref = "paper",
+      x0 = 0,
+      x1 = 0
+    )
+  }
+}
+
+
+plots <- lapply(codes, function(var) {
+  # Only the first plot show the legend of treatment arms,
+  # to avoid duplicating the legend for each parameter
+  if (var != codes[1]) {
+    show_legend <- FALSE
+  } else {
+    show_legend <- TRUE
+  }
+  data <- demo_data |>
+    dplyr::filter(.data$LBTESTCD == var) |>
+    dplyr::summarise(
+      median = median(as.numeric(.data$LBORRES), na.rm = TRUE),
+      upper = mean(as.numeric(.data$LBORNRHI), na.rm = TRUE),
+      lower = mean(as.numeric(.data$LBORNRLO), na.rm = TRUE),
+      upper_int = quantile(
+        as.numeric(.data$LBORRES),
+        probs = 0.75,
+        na.rm = TRUE
+      ),
+      lower_int = quantile(
+        as.numeric(.data$LBORRES),
+        probs = 0.25,
+        na.rm = TRUE
+      ),
+      .by = c("AVISIT", "TRTP")
+    ) |>
+    dplyr::ungroup() |>
+    dplyr::mutate(
+      x = as.numeric(factor(AVISIT)),
+      group_num = as.numeric(factor(TRTP)),
+      x_dodged = x + group_num / 10
+    )
+  lower <- unique(data$lower)
+  upper <- unique(data$upper)
+  data |>
+    plotly::plot_ly(
+      x = ~x_dodged,
+      y = ~median,
+      color = ~TRTP,
+      colors = pal,
+      type = 'scatter',
+      mode = 'lines+markers',
+      legendgroup = ~TRTP,
+      showlegend = show_legend
+    ) |>
+    plotly::add_segments(
+        y = ~upper_int,
+        yend = ~lower_int,
+        x = ~x_dodged,
+        xend = ~x_dodged,
+        showlegend = FALSE
+    ) |>
+    plotly::layout(
+      shapes = list(
+        hline(lower),
+        hline(upper)
+      ),
+      xaxis = list(
+        tickmode = "array",
+        tickvals = seq_along(levels(data$AVISIT)),
+        ticktext = levels(data$AVISIT)
+      )
+    ) |>
+    plotly::add_annotations(
+      text = var,
+      x = 0.5,
+      y = 1,
+      yref = "paper",
+      xref = "paper",
+      yanchor = "bottom",
+      showarrow = FALSE
+    )
+})
+
+plotly::subplot(plots, nrows = 6, shareX = TRUE, titleX = FALSE)
+
+
+plots[1]
